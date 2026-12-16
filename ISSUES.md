@@ -18,6 +18,42 @@ the MEV400 lattice with the 10_23_26 data files and the timing of 2026-10-25 (BD
 
 ## Open
 
+### CFM hysteresis: measured K1 moves the tunes (2026-12-10)
+`hysteresis.py` + `lattice_mod.make_modified(hysteresis=True)`: K0, K1, K2 of the CFMs from the tables
+(`data_Booster/BGM{F,D}_{15,20}Hz.csv`, one magnet of each type, probably BGMF046 / BGMD051 like the end-field files) at the GMPS current, dK1 dropped
+(user). MEV400, no misalignments, H = V = 0, RF off (scratch): Q1/Q2 plain 6.66-6.82 / 6.79-6.83, measured K1 only
+6.84-7.01 / 6.64-6.67, + measured K2 6.92-6.98 / 6.62-6.66 (TWISS fails at 10, 20 ms); xi_x at 5 ms -14.6 -> +6.6.
+Main cause: the measured D b1/b0 (-2.762..-2.766 /m) is 1.6% weaker than the lattice's nominal K1 L/angle (-2.806);
+F matches nominal (2.210 vs 2.2098). With misalignments or correctors TWISS fails at most times (Q1 near 7).
+**Open:** whether the nominal K1/K2 or the tables represent the ring (one magnet each; the nominal values with dK1
+match the pings); off by default until decided (user).
+Test-stand spare magnets (user): measurement, stand or a magnet defect possible. Fit (2026-12-10,
+`studies/modifications/hysteresis_tune_fit.py`, modified lattice with misalignments + rolls + hysteresis, H = V = SQ = 0,
+RF off, 10-20 uncoupled ping tunes): per time aF ~ -0.009..-0.012 before transition, -0.016..-0.018 after; aD +0.009..+0.010
+early, +0.005 after. c + d u (u = Brho_EXT/Brho, 1.0-9.3): aF = -0.0161 + 0.0009 u, aD = +0.0052 + 0.0006 u; residual
+rms 0.030 (Qx, max 0.05) / 0.008 (Qy), Qx -0.04 at 12-18 ms: the step at transition is not a 1/Brho form (cf. the optics-correction
+'Qx high after transition').
+Same setup, old lattice (nominal K1 x (1 + dK1), no hysteresis): Qx rms 0.018 before 18 ms but 0.120 after 24 ms
+(0.081 overall), Qy 0.018; hysteresis + constant (aF -0.0133, aD +0.0071): Qx 0.040, Qy 0.011; hysteresis + c + d u: Qx 0.030,
+Qy 0.008 (`hysteresis_tune_compare.png`). The corrected hysteresis K1 is close to the old calibration (F -1.1..-1.7%,
+D net ~ -0.7% of nominal). Likely cause of the step: momentum offset x chromaticity after transition (not in the RF-off model).
+User's form K1_true = c (remanent) + K1_meas (1 + d) = the c + d u fit (d_F -0.0161, d_D +0.0052; remanent gradient
+4.2 / 3.1 mT). d from the VIMIN/VIMAX difference (machine 102.8-967 A, stand ~102-1000 A) is bounded by the up/down loop
+width over the machine range: K1 8e-4 (F), 2.5e-4 (D), so |d| < 1e-3: the fitted d (opposite signs F/D) is not from the
+cycle. Lead: table F/D b0 at 967 A = 1.1731 vs the bend angles 1.1963 (-1.9%); the beam 3.6 mm outward of the tables'
+x = 0 in both would match it and change K1 by F -0.66%, D +1.18% (fit before transition: F -1.0..-1.2%, D +0.9..+1.0%).
+Field per amp at 967 A: table 4.3% (F) / 2.4% (D) below what the lattice needs (cancels in K1).
+x0 scenarios (`studies/modifications/hysteresis_x0_scan.py`; tables evaluated about the beam's x0, `hy.load_curves(x0_mm=)`,
+conversion checked with MAD-X to <= 0.004): constant d F / D: x0 = 0 -1.61% / +0.52%; PHYS_CENTER (F +1.07, D -1.35 mm)
+-1.42 / +0.96; -PHYS_CENTER -1.81 / +0.08; F/D field ratio = bend angles (x0 = +3.94 mm) -0.90 / -0.77. At x0 ~ +3.8..4.3 mm
+F and D need the same correction at every time: -0.3..-0.5% before transition, -0.8..-1.0% after (common to the bus: a
+current/field or energy scale, plus the transition step). What x = 0 of the tables is: not known (user).
+**Decision (user 2026-12-10):** hysteresis stays an option, off by default; the measured field does not have the right form and
+something more central is likely the issue (getting x0 right would not solve it).
+
+### K1 table vs time (studies/Tan_correction, 2026-12-04)
+**Issue:** the user's qsf/qsd table vs time, in place of the constant dK1: model - measured ping tunes (MEV400, H = V = 0, RF off) agree to a few 1e-3 (Qy) and ~0.01 (Qx) after 19 ms, where the constant is 0.02-0.05 off; 8-18 ms the table model is ~0.015-0.02 high; before 8 ms it is worse than the constant (modes cross near 6-7.5 ms). Table times are cycle times and K1 is constant after 29.25 ms (user 2026-12-04).
+
 ### Closed orbit and optics: model vs machine
 **Issue:** the model's closed orbit and tunes are not consistent with the measurement (BPM data of 2026-10-20,
 cycle 17, `data_Booster/10_20_26_BPM_TBT_*.json`).
@@ -50,6 +86,36 @@ cycle 17, `data_Booster/10_20_26_BPM_TBT_*.json`).
   BPM, which is B:H/VSTU3L; `bpm_data` now maps BMAL3_BPM to U3L. Every BMAL3 result before 2026-11-02 (below,
   the closed-orbit and ping studies, the talk plots) used 03L: to redo. Measured orbit at 5 ms: U3L x +0.7,
   y +12.0 mm vs 03L -2.2, -2.6 mm.
+- **L3 dogleg in the modified lattices (2026-12-10):** BDL006, BDLA004, BDL007, BDL003 (DC, `I_DOG` 281.4 A), thin
+  vertical kicks +,-,-,+ (+ = down, away from the septum) on the straight reference with MATRIX edge lenses in x
+  (`lattice_mod.edit_dogleg`), dipole only. BDL006/BDLA004 at the survey (1.020 m apart), BDL003 at its archived distance
+  from DMAG3_1, BDL007 1.020 m before it (user: archived distances asked for; clean chicane). Checked against four thick
+  tilted SBENDs (faces square to the straight): tunes agree to 2e-5 with BMAL3 off. With BMAL3 on, the thin model has
+  Q2 -0.0015 more and a 0.7 mm rms orbit leak outside the chicane at injection: BMAL3 sees the +21 mm dogleg orbit (the
+  thick model's reference follows the dogleg, so it cannot show this). At injection: y +38 mm between BDLA004 and BDL007,
+  Q1 +0.011, Q2 -0.0015 (MEV400, H = V = 0); < 1e-3 after 15 ms. With misalignments and correctors (10-20 data): BMAL3
+  reads +18.2 mm at 5 ms vs measured +12.0 (dogleg off -1.0; beam at +30 mm, BPM 12 mm low); ring rms unchanged
+  (x +0.1..0.3 mm).
+  Multipoles (2026-12-11): archive K1..K3 and KNL4..6 per magnet (`DOGLEG_MULTIPOLES`), in each magnet's frame (x' against
+  its kick; the archive's own frame bends BDL006 up and tilts all MULDG by -pi/2: taken as per-magnet data relative to
+  the main field), about the magnet axis in the ideal lattice frame (`DOGLEG_AXIS_DY`: BDL006 5.25, BDLA004 30.04 mm low
+  from the beamsheet, the same way misalign.py gets BMAL3's 12.02 mm; BDL007 / BDL003 ASSUMED mirror, user, marked
+  with ! NOTE in the lattice), field at the mean orbit (sagitta), feed-down dipole in the VKICKER (TWISS ignores KNL0).
+  Horizontal axis offsets (< 1.5 mm) and multipoles in the edge lenses left out. Checked: x30 K1/K2 with the axis on the
+  design orbit vs thick SBEND K1/K2: tune shifts equal to 1e-5 and chromaticity to 7% (BMAL3 off; with BMAL3 on the
+  thin and thick baselines differ, as above). Real strength, misaligned, correctors on: Q1 -0.0006, Q2 +0.0024 at
+  injection (both lattices), orbit change <= 0.23 mm rms, chromaticity < 0.05; model - measured orbit unchanged. I_DOG stays the lattice's constant (user 2026-12-11: the dogleg current
+  is not changed in operation and the readback accuracy is not known; no per-magnet currents or devices).
+- **Old L1 ORBUMP in the MEV400 modified lattice (2026-12-11):** ORBD004, ORBD005, ORBD001 at the survey, thin kicks + edge
+  lenses, closed bump `X_ORBUMP` (fixed setting, 0 in the MEV400 MISC file). Since 2026-12-13 also from the current (option `orbump_current`):
+  `I_ORBUMP` = group `B:ORBMP` (B:ORBMPI 13172 A x the pulse digitized from scope photos, `studies/orbump/`; flat top ends
+  after the last injected turn; tail after the scope window set to 0, user) and `ORBUMP_BL` 0.0623 T m (user: ~45 mm at
+  ORBD005 on the flat top at 400 MeV). No current calibration in the archived lattices (fixed angles only).
+  Archive multipoles kept to sextupole (user): with the octupole to 14-pole terms TWISS fails at the archived 50.6 mm bump
+  (KNL5 -4.7e7 outer, beam 12-19 mm off the surveyed axes -17.4 / +10.8 mm; either the archive terms hold only near
+  the axis or are normalized differently). Axes = survey points (user). At 50.6 mm, 2 ms, H = V = 0: Q1 -0.0015,
+  Q2 +0.010, xi2 +0.5, orbit change outside L1 0.2-0.5 mm rms (BMAL1 inside the bump). With X_ORBUMP = 0 the lattices are
+  unchanged (checked to the digit).
 - BMAL3 and BMAL1: measured optics differ from the model (BMAL3 phase +-45 deg in the h pings, ~2x beta in v).
   Both sit next to elements missing from the lattice: L3 inside the vertical dogleg (the survey puts BMA005-L3
   12 mm low with the beam, between DOG03_1 and DOG03_2; survey entry), L1 in the ORBUMP chicane (the CFMs around L1
@@ -229,7 +295,34 @@ that is an improvement of < 2 mm in x, < 5 mm in y (`orbit_compare.py`), so it d
 - **MAD-X `PERM_ALIGN_SURVEY=TRUE` rotates about the global axes** (W' = R W), TWISS about the local ones: the yaw
   has the wrong sign in these lattices (a CFM core exit up to 15.6 mm off); translations are right. Use the Python
   geometry for rotated positions; the perm survey is kept to quantify this (user).
-- **Open:** roll data (the `roll` column of compareHandZ.csv); the L3 dogleg itself (DOG03_3/4 survey); PHYS_CENTER (with it
+- **CFM rolls (2026-12-10):** `roll_2026.csv` (2026 survey, `studies/modifications/Roll_calculations.zip`) is now the
+  `roll` column of compareHandZ.csv (95 CFMs; 16-1 has no top fiducials: 0, flag `no_roll`), rms 1.16 mrad, DPSI.
+  Sign: the file = minus the rise of the outer side of the top fiducials (A-B, D-C), = +DPSI (outer side down);
+  confirmed by the orbit (`studies/modifications/roll_sign_check.py`, MEV400 modified, correctors on, 10-20 data,
+  3-30 ms): y rms model - measured 10-14 mm with the rolls, 16-20 without, 23-27 negated (5 ms: 17.0 -> 10.2 mm);
+  x unchanged (roll orbit ~0.5-1 mm); tunes move < 0.005. The projection of the residual on the roll orbit is
+  a = +1.9 at every time; not significant (`studies/modifications/roll_factor.py`, 2026-12-10): MAD-X gives a rolled CFM
+  the kick theta psi (F 1.04, D 1.006); the roll orbit is 81% harmonic n = 7 (89% n = 6, 7; Q_y ~ 6.8), where the model's
+  residual is large, a_7 = 2.1, a without n = 6, 7 = 1.1; 500 random roll patterns (shuffled, random signs) project with
+  std 2.4 (25% as high as the surveyed rolls). So the orbit does not measure the roll size, and confirms the sign only
+  weakly; the sign rests on the fiducial geometry. The same one-number orbit projections are this uncertain for any
+  error source while the n = 7 residual is unexplained.
+- **n = 7 orbit residual (2026-12-11, `studies/n7_orbit/`):** the measured orbit has almost no n = 7; the model's
+  n = 7 (correctors + survey misalignments, cancelling only partly) is the whole residual (k = r_7 / model_7 = -1.0 in y,
+  -0.85 in x at all times). Not the tunes (the amplification with the measured tunes changes it by -0.2..+0.1). It equals
+  sub-mm static errors: a 7-lobe CFM offset wave of 0.7 mm (x) / 0.6 mm (y), constant in time in x (y steady to ~20 deg),
+  below the survey's resolution; the survey dx's own 7-lobe part (1.2 mm, the size of noise) is
+  ~60% too large. One fixed wave in MAD-X: rms x 10-21 -> 7-12 mm, y 7.5-10.5 -> 2.3-4.7 mm. Study result only: not in the
+  lattices (next steps in its README). Note (user): the CFM offsets are a likely cause (strongest kick
+  sources, K1L x d; the needed pattern is below the survey's resolution, and the survey's own 7-lobe part is noise-sized);
+  not proven, CFM field errors would look the same.
+- **BEX2 alone in modified-lattice runs with the 10_23_26 MISC file (found 2026-12-11):** that file has only B:BEX2T, so
+  I_BEX3 = I_BEX4 = 0 while BEX2 ramps (-1.4 A at 10 ms, -10.9 A at 32 ms): an unclosed vertical kick after ~9 ms. The
+  base lattices do not place the BEX, so only modified-lattice runs are affected: `studies/n7_orbit` (fixed: its own MISC
+  copy = 11_02_26 with BEX dtoff 258; y residual rms 13-14 -> 9-10 mm at 20-32 ms), and not rerun yet
+  `studies/modifications/roll_sign_check.py`, `roll_factor.py`, `hysteresis_tune_fit.py`, `hysteresis_x0_scan.py`,
+  `studies/survey_misalignments/orbit_vs_measured.py` (y orbits after ~9 ms; tunes hardly).
+- **Open:** the survey of the last two L3 dogleg magnets (BDL007, BDL003; placed from the archive, below); PHYS_CENTER (with it
   the F/D mean dx differ by 1.9 mm; the user's lattice-building script); the PIP-II misalignment orbit at the foil
   (painting does not correct it; check later, user).
 

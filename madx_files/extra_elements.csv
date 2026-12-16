@@ -1,13 +1,20 @@
-name,class,ref,offset_m,length_m,source
-EXTRACTION_KICKER_L2_A,MKS_KICKER,BMAL2,-4.6710,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #1)"
-EXTRACTION_KICKER_L2_B,MKS_KICKER,BMAL2,-3.5149,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #2)"
-BEX2,BEX2,BMAL2,-2.7524,0.2650,"archived pip_lattice, mapped; not surveyed (IBEX02 #1)"
-EXTRACTION_KICKER_L2_C,MKS_KICKER,BMAL2,-1.9898,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #3)"
-EXTRACTION_KICKER_L2_D,MKS_KICKER,BMAL2,-0.8337,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #4)"
-BEX3,BEX3,DMAG3_1_NLE_FLNG,-0.2933,0.3300,"archived pip_lattice, mapped; not surveyed (IBEX03 #1)"
-BEX4,BEX4,BMAL4,-1.2168,0.2650,"archived pip_lattice, mapped; not surveyed (IBEX4 #1)"
-OLDSTYLE_BPM_L3,MONITOR,DMAG3_1_NLE_FLNG,-0.0642,0.0000,"archived pip_lattice, mapped; not surveyed (BPML03 #1)"
-OLDSTYLE_BPM_U6L,MONITOR,BMAL6,-5.2874,0.0000,"archived pip_lattice, mapped; not surveyed (BPMLU6 #1)"
-OLDSTYLE_BPM_U7L,MONITOR,DMAG6_4_NLE_FLNG,0.0492,0.0000,0.049 m after the DMAG6_4 flange like OLDSTYLE_BPM_U6L (user 2026-11-02)
-OLDSTYLE_BPM_U8L,MONITOR,DMAG7_4_NLE_FLNG,0.0492,0.0000,0.049 m after the DMAG7_4 flange like OLDSTYLE_BPM_U6L (user 2026-11-02)
-L1_START,MARKER,DMAG24_4_NLE_FLNG,0.0000,0.0000,"start of the L1 straight (DMAG24_4 downstream flange): the tracking start (SEQEDIT CYCLE) for MEV400 (user 2026-11-13)"
+name,class,ref,offset_m,length_m,source,lattice
+EXTRACTION_KICKER_L2_A,MKS_KICKER,BMAL2,-4.6710,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #1)",
+EXTRACTION_KICKER_L2_B,MKS_KICKER,BMAL2,-3.5149,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #2)",
+BEX2,BEX2,BMAL2,-2.7524,0.2650,"archived pip_lattice, mapped; not surveyed (IBEX02 #1)",
+EXTRACTION_KICKER_L2_C,MKS_KICKER,BMAL2,-1.9898,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #3)",
+EXTRACTION_KICKER_L2_D,MKS_KICKER,BMAL2,-0.8337,1.0800,"archived pip_lattice, mapped; not surveyed (MKS02 #4)",
+BEX3,BEX3,DMAG3_1_NLE_FLNG,-0.2933,0.3300,"archived pip_lattice, mapped; not surveyed (IBEX03 #1)",
+BEX4,BEX4,BMAL4,-1.2168,0.2650,"archived pip_lattice, mapped; not surveyed (IBEX4 #1)",
+OLDSTYLE_BPM_L3,MONITOR,DMAG3_1_NLE_FLNG,-0.0642,0.0000,"archived pip_lattice, mapped; not surveyed (BPML03 #1)",
+OLDSTYLE_BPM_U6L,MONITOR,BMAL6,-5.2874,0.0000,"archived pip_lattice, mapped; not surveyed (BPMLU6 #1)",
+OLDSTYLE_BPM_U7L,MONITOR,DMAG6_4_NLE_FLNG,0.0492,0.0000,0.049 m after the DMAG6_4 flange like OLDSTYLE_BPM_U6L (user 2026-11-02),
+OLDSTYLE_BPM_U8L,MONITOR,DMAG7_4_NLE_FLNG,0.0492,0.0000,0.049 m after the DMAG7_4 flange like OLDSTYLE_BPM_U6L (user 2026-11-02),
+L1_START,MARKER,DMAG24_4_NLE_FLNG,0.0000,0.0000,"start of the L1 straight (DMAG24_4 downstream flange): the tracking start (SEQEDIT CYCLE) for MEV400 (user 2026-11-13)",
+BDL006,DOGLEG,BMAL3,-0.5046,0.2472,"L3 dogleg #1 (DOG03_1), DC: surveyed position (beamsheet BDLA-006, on the straight axis)",
+BDLA004,DOGLEG,BMAL3,0.5154,0.2472,"L3 dogleg #2 (DOG03_2), DC: surveyed position (beamsheet BDLA-004, 25.5 mm low with the beam)",
+BDL007,DOGLEG,DMAG3_1_NLE_FLNG,-1.8019,0.2472,"L3 dogleg #3 (DOG03_3), DC: not surveyed; 1.020 m before BDL003, the BDL006-BDLA004 spacing (clean chicane, user 2026-12-10)",
+BDL003,DOGLEG,DMAG3_1_NLE_FLNG,-0.7819,0.2472,"L3 dogleg #4 (DOG03_4), DC: not surveyed; archived pip_lattice distance from the D magnet (L03G + IBEX03 + L03H + L03I + half magnet, like BEX3)",
+ORBD004,ORBUMP,BMAL1,-3.9815,0.5585,"old L1 ORBUMP outer (archive ORBUMP_1): surveyed (beamsheet ORBD004, lattice frame)",MEV400
+ORBD005,ORBUMP,BMAL1,-1.6831,0.5585,"old L1 ORBUMP middle (archive ORBUMP_2): surveyed (beamsheet ORBD005, lattice frame)",MEV400
+ORBD001,ORBUMP,BMAL1,0.6181,0.5585,"old L1 ORBUMP outer (archive ORBUMP_4): surveyed (beamsheet ORBD001, lattice frame)",MEV400

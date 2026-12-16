@@ -51,6 +51,7 @@ import numpy as np
 
 import device_data as dd
 import madx_input as mxin
+import hysteresis as hy
 import painting
 import ramp_timing as rt
 from device_data import Device, Devices
@@ -123,6 +124,7 @@ class Setup:
     _dke_table: tuple[np.ndarray, np.ndarray] | None = None
     bpm_offsets: dict[str, tuple[float, float]] = field(default_factory=dict)   # {element: (DX, DY) [m]} from the
     #   lattice's misalignment record (lattice_mod); bpm_compare subtracts them at the BPMs
+    hysteresis: dict | None = None   # CFM hysteresis of a modified lattice (hy.parse_header + "curves"), else None
 
     def dke(self, t: float) -> float:
         """Energy gain per turn [GeV/turn] at t [us] (turns computed once)."""
@@ -153,6 +155,7 @@ class Result:
     inputs: mxin.InputValues           # everything written to Common_Booster_input.dat: inputs["I_QL1"], ["V01"]
     offsets: dict[str, float] = field(default_factory=dict)
     angles: dict[str, float] = field(default_factory=dict)
+    hysteresis: dict[str, float] = field(default_factory=dict)   # HYS_* written (modified lattice), + I_GMPS, rising
 
     def row(self) -> dict[str, Any]:
         """Flat dict of the scalars (no twiss table), for a scan table."""
@@ -160,6 +163,7 @@ class Result:
                                             "dq1", "dq2", "chrom1", "chrom2")}
         out.update(self.offsets)
         out.update(self.angles)
+        out.update(self.hysteresis)
         return out
 
 
@@ -285,8 +289,17 @@ def prepare(cfg: Config) -> Setup:
     if m := _RECORD.search(text):                        # a misaligned modified lattice (lattice_mod)
         import misalign
         bpm_offsets = misalign.bpm_offsets(Path(cfg.lattice).parent / m.group(1))
+    hyst = hy.parse_header(text)
+    if hyst is not None:                                 # a modified lattice with the CFM hysteresis (lattice_mod)
+        if hy.INPUT_FILE not in calls:
+            raise ValueError(f"{cfg.lattice} has a CFM hysteresis header but does not call {hy.INPUT_FILE}")
+        if abs(settings["freq_pulse"] - hyst["hz"]) > 1e-6:
+            raise ValueError(f"GMPS {settings['freq_pulse']:g} Hz in the devices but {hyst['hz']} Hz hysteresis tables "
+                             f"in {cfg.lattice} (MISC file of the other lattice?)")
+        hyst["curves"] = hy.load_curves(hyst["hz"], hyst["fit_mm"], hyst["tables"], hyst["x0_mm"])
+        hyst["i_anchor"] = hy.anchor_current(settings)
     return Setup(cfg, devs, settings, ke_source, mode, Path(cfg.lattice).parent, outputs, paint,
-                 applied, ignored, bpm_offsets=bpm_offsets)
+                 applied, ignored, bpm_offsets=bpm_offsets, hysteresis=hyst)
 
 
 def output(setup: Setup, table: str = "twiss") -> TfsTable:
@@ -329,6 +342,15 @@ def run_point(setup: Setup, t: float) -> Result:
                               beam_field=cfg.beam_field)
     mxin.write_common(setup.folder / COMMON_FILE, vals,
                     note=f"run_madx: {cfg.devices}, overrides = {sorted(setup.overridden)}")
+    hys = {}
+    if setup.hysteresis is not None:
+        h = setup.hysteresis
+        i_gmps, rising = hy.gmps_current(setup.settings, t)
+        hys = hy.values_at(h["curves"], i_gmps, rising, h["i_anchor"], h["scale"], h["offsets"])
+        hy.write_input(setup.folder / hy.INPUT_FILE, hys,
+                       note=f"run_madx: t = {t} us, GMPS {i_gmps:.3f} A, {'up' if rising else 'down'} branch, "
+                            f"tables {h['tables']}, scale {h['scale']}, offsets {h['offsets']} T m")
+        hys = {**hys, "I_GMPS": i_gmps, "rising": rising}
     _run(setup)
     if setup.painting:                                   # pass 2: angles from pass 1's maps
         angles = painting.kick_angles(output(setup, "sectormap_table"),
@@ -343,7 +365,7 @@ def run_point(setup: Setup, t: float) -> Result:
     return Result(t=t, ke_true=vals["KE_true"], ke=vals["KE"], dke=dke, rf_mode=setup.rf_mode,
                   q1=h["Q1"], q2=h["Q2"], dq1=h["DQ1"], dq2=h["DQ2"],
                   chrom1=beta * h["DQ1"], chrom2=beta * h["DQ2"], twiss=twiss, inputs=vals,
-                  offsets=offsets, angles=angles)
+                  offsets=offsets, angles=angles, hysteresis=hys)
 
 
 def scan(setup: Setup, times: Any, collect: Callable[[Result], dict[str, Any]] | None = None,

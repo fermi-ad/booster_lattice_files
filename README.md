@@ -63,6 +63,7 @@ Three coordinate systems appear in the code and the data. MAD-X's frame is upsid
   - `bpm_compare.py`: model closed orbit at the BPMs vs the measured slow orbit at a time.
   - `ping_analysis.py` (CLI): tunes, coupling, phase advances and betas from pinged BPM data.
   - `lattice_mod.py` (CLI): writes the modified lattices (`madx_files/<lattice>_modified.madx`): the estimated extraction elements, the survey misalignments, an optional tracking start.
+  - `lattice_correct.py`: writes a corrected lattice (`madx_files/<lattice>_corrected.madx`) from a modified one: corrections fitted to beam data, each documented in the lattice's header.
   - `misalign.py` (CLI), `geometry.py`: the survey misalignments: survey data to a device file, selections (overrides), the MAD-X offsets of each element.
   - `ramp_read.py`: reads the device settings from ACNET with pacsys and writes the `data_Booster` files (needs pacsys).
 - `madx_files/`: the two lattices, the `madx` binary, and the input and output files of the last run (overwritten on every run).
@@ -75,6 +76,7 @@ Three coordinate systems appear in the code and the data. MAD-X's frame is upsid
   - `cleaned_beamsheet_Aug20_corrected.csv` / `.json`, `compareHandZ.csv`: survey data; `11_13_26_MISALIGN_MEV400.json`, `11_13_26_MISALIGN_PIP_II.json`: the misalignment device files made from them.
 - `quickstart.py`: quick start without reading anything else: `python quickstart.py [t in us]` sets up the plain lattice and the modified lattice with the survey misalignments, runs both at t, reads the optics and survey tables and saves plots of the survey errors, the optics and the closed orbit (`plots/quickstart/`). Lines marked CHOOSE switch the lattice (MEV400 / PIP-II), the correctors, the misalignments and the plots.
 - `examples.ipynb`: worked examples for every module, one section each.
+- `examples_lattice_modifications.ipynb`: the options of the modified lattice: CFM hysteresis (and why it does not explain the optics), the L3 dogleg, the old L1 ORBUMP and its current pulse. Its lattices and runs go to `madx_lattice_modifications/`.
 - `MODULE_REFERENCE.md`: every module and its public functions and classes, one line each (from the docstrings).
 - `ISSUES.md`: open issues and decisions.
 
@@ -166,7 +168,7 @@ python helper_scripts/run_madx.py --lattice madx_files/MEV400_Booster_lattice.ma
 
 It prints one line per time:
 ```
-madx_files/MEV400_Booster_lattice.madx: 592 devices, 0 overrides, RF mode off, painting off
+madx_files/MEV400_Booster_lattice.madx: 595 devices, 0 overrides, RF mode off, painting off
 t =    2400.0 us  KE_true = 0.3936 GeV  Q1 = 6.6565  Q2 = 6.8242  xi1 = -14.782  xi2 = -5.402
 t =   10000.0 us  KE_true = 1.2262 GeV  Q1 = 6.7845  Q2 = 6.8356  xi1 = -9.214  xi2 = -6.037
 ```
@@ -219,7 +221,21 @@ cfg = rm.Config(lattice=str(lat), devices=["data_Booster/11_03_26_BMA.json", "da
 
 Selecting misalignments: `NAME=0` leaves a device at its idealized lattice position, `NAME.dy=V` replaces one component, `NAME.S=V` scales the device by multaplicative factor (default 1), `NAME.dx.O=V` adds a constant offset to one component; `--mis-batch` (or `ma.batch`) does the same for a whole kind (`CFM`, `BMA`, `OTHER`). A few devices are left out by default (VIPM, HIPM, the septum can, ORBD_USBPM: their survey points are not on the beam axis); name them to put them in.
 
+CFM hysteresis (optional, off by default): `make_modified(..., hysteresis=True)` (CLI `--hysteresis`) takes K0, K1 and K2 of the F and D magnets from measured hysteresis tables (`data_Booster/BGMF_15Hz.csv`, `BGMD_15Hz.csv`, 20 Hz for PIP-II; test-stand measurements of spare magnets) at the GMPS current of each run, and drops the constant K1 correction. With it the model's tunes are well off the measured ones (the measured D gradient is 1.6% weaker than the lattice's), so it is kept as an option for studies; details in `ISSUES.md`.
+
 Units and directions of the misalignments: dx, dy, ds [m] and dtheta, dphi, dpsi [rad], in each device's own frame about its centre, in the beam frame (see Coordinates): dx along x̂ (+ outward), dy along ŷ (+ down, so −dy is up), ds along ŝ, dtheta yaw, dphi pitch, dpsi roll. With misalignments the model orbit at the BPMs (`bpm_compare.model_orbit`) is what the BPMs read: each BPM's own offset is subtracted (`x_beam`, `y_beam` keep the orbit itself).
+
+### Three lattices: plain, modified, corrected
+- **Plain**: the lattice as it is (`madx_files/<lattice>.madx`).
+- **Modified** (`lattice_mod.py`, above): the plain lattice plus what is known about the hardware (elements not in the lattice yet, the survey misalignments and rolls). The `!` header at the top of the file says what was added or changed.
+- **Corrected** (`helper_scripts/lattice_correct.py`): a modified lattice plus corrections fitted to beam data, so that the model responds like the machine. The corrections are modular: each comes from its own analysis (module or study), so different people can do different analyses, and the lattice is made from whichever corrections are chosen. The header lists every correction with i. the data used, ii. what was corrected and iii. notes on how the analysis was done; the values it changes are marked in the file. A corrected lattice is always made from a modified one (for the plain lattice, make a modified lattice with no changes first, see the module docstring) and writes its own output files (`<lattice>_Booster_corrected_twiss.outx`, ...). No correction modules yet.
+
+```python
+import lattice_correct as lc
+k1 = lc.Correction(name="...", data=["data_Booster/..."], corrects="...", notes="...",
+                   values={"dK1F": -8.06e-3}, source="studies/...")
+lat = lc.make_corrected("madx_files/MEV400_Booster_lattice_modified.madx", [k1])   # -> ..._corrected.madx
+```
 
 ### Where the files go
 
@@ -317,7 +333,7 @@ The RF phase curves have an error in them that makes them very 'peaky' between 5
 ### DOGLEG, BEX, and MKS Extraction kickers
 No As-found Surveys from the metrology department exist for extraction elements in Booster. Their position relative to other magnets are not well known. Installation and non metrology surveys are being investigated to find their true position.
 
-Until then, `helper_scripts/lattice_mod.py` writes a modified version of either lattice (`madx_files/<lattice>_modified.madx`) with estimated positions for BEX2 (L2), BEX3 (L3), BEX4 (L4) and the four L2 MKS kickers (`EXTRACTION_KICKER_L2_A..D`), taken from an archived lattice. The L12 extraction kicker becomes an MKS kicker as well. The modified lattice runs with `run_madx` like the lattice itself. It also carries the survey misalignments by default (see "The modified lattice" under Running Instructions):
+Until then, `helper_scripts/lattice_mod.py` writes a modified version of either lattice (`madx_files/<lattice>_modified.madx`) with estimated positions for BEX2 (L2), BEX3 (L3), BEX4 (L4) and the four L2 MKS kickers (`EXTRACTION_KICKER_L2_A..D`), taken from an archived lattice, and the L3 DOGLEG. The L12 extraction kicker becomes an MKS kicker as well. The modified lattice runs with `run_madx` like the lattice itself. It also carries the survey misalignments by default (see "The modified lattice" under Running Instructions):
 
 ```
 python helper_scripts/lattice_mod.py madx_files/MEV400_Booster_lattice.madx [--rmatrix] [--no-misalign]
@@ -325,10 +341,14 @@ python helper_scripts/lattice_mod.py madx_files/MEV400_Booster_lattice.madx [--r
 
 The BEX magnets are plain vertical kickers (their edge geometry is not known). Each BEX has its own current, `B:BEX2`, `B:BEX3`, `B:BEX4`: the same table with scale factors 1.1992, 0.9414 and 1.1992 (`data_Booster/11_03_26_MISC_*.json`, with the measured BEX delay of 258 us and the calibrated kicks). The MKS kickers run at `KV_MKS` = 48.75 kV each (an assumption) when `MKSON` = 1. `--rmatrix` also writes the one-turn matrix columns (RE11..RE44) to the twiss table.
 
-The BPMs next to them see optics the model does not have: BMAL3 sits between the two DOGLEG magnets and BMAL1 next to the old ORBUMP magnet (going away, it will not be added). BMAL3 is misaligned on purpose in the modified lattice, 12 mm low, because the BMA package follows the beam's shift in the dogleg. It is applied even though the dogleg is not in the lattice: the dogleg runs at a constant current, so its bump does not scale with Brho, and the package acts like an unmisaligned element at low Brho and more like a real misalignment at high Brho. The measured phase and beta there differ from the model.
+The DOGLEG is four DC magnets, upstream to downstream BDL006, BDLA004, BDL007 and BDL003, at the lattice's `I_DOG`. Each is a thin vertical kick with an edge lens at each face, plus the multipoles (quadrupole to 14-pole) of an archived lattice about the magnet's own axis. The axes of BDL006 and BDLA004 are surveyed (5 and 30 mm low); those of BDL007 and BDL003 are assumed to mirror them, and are marked as assumed in the lattice file. BDL006 and BDLA004 are at their surveyed positions; BDL003 is at its archived distance from the D magnet, and BDL007 is placed so the BDL007-BDL003 spacing equals the BDL006-BDLA004 spacing (a clean chicane), until the last two are surveyed. At injection it moves the beam about 38 mm down (away from the septum) and Q1 by about +0.01; the multipoles add only about +0.002 to Q2.
+
+In the MEV400 modified lattice only, the old L1 ORBUMP is three magnets, ORBD004, ORBD005 and ORBD001, at their surveyed positions. Each is a thin horizontal kick with edge lenses, plus the archived quadrupole and sextupole about the magnet's surveyed centre. Together they make a closed bump of `X_ORBUMP` metres (+ out) at ORBD005. `X_ORBUMP` is a fixed setting in `data_Booster/11_03_26_MISC_MEV400.json`, 0 (off), the same at every time of a run; set it with an override, e.g. `overrides={"X_ORBUMP": 0.05}`. The same file has the ORBUMP supply peak current `B:ORBMPI` (13172 A, 2026-12-11), with the digitized pulse shape (group `B:ORBMP`, written to the common file as `I_ORBUMP`). As an option the bump can come from that current instead of `X_ORBUMP`: `lm.make_modified(lattice, orbump_current=True, orbump_bl=...)` (or `--orbump-current`), with the calibration `orbump_bl` (`--orbump-bl`): the integrated field in T m of an outer (edge) magnet at the 400 MeV operating current, 13172 A (`orbump_i_ref` to change it); the default, 0.0623 T m, gives a bump of about 45 mm on the flat top. `examples_lattice_modifications.ipynb` shows both. At the archived 50 mm bump at injection, Q1 moves about -0.001, Q2 +0.01 and the orbit outside L1 by 0.2-0.3 mm rms. Plots of the ring orbit of the base lattice, with the dogleg, and with the dogleg and ORBUMP are available from the author.
+
+BMAL3 sits between the first two DOGLEG magnets, and BMAL1 inside the old ORBUMP. BMAL3 is misaligned on purpose in the modified lattice, 12 mm low, because the BMA package follows the beam's shift in the dogleg. The dogleg runs at a constant current, so its bump does not scale with Brho, and the package acts like an unmisaligned element at low Brho and more like a real misalignment at high Brho. The measured phase and beta there differ from the model.
 
 ### Survey misalignments
-The misalignments come from the beamsheet survey (corrected for its data errors) and, for the combined-function magnets, the 2026 survey; the two are different survey networks, which differ by about 2.5 mm around the ring. Roll is not measured yet (0). BMAL3 sits in the L3 vertical dogleg and is misaligned on purpose (see DOGLEG, BEX, and MKS); a few devices whose survey points are not on the beam axis are left out. The survey errors are not a calibration: they are individual imperfections of each element, which in the machine the ramps and offsets account for, not a change of the relative strength of the elements. They do not account for the tune error that the K1 correction fixes (at 5 ms they shift Q1 by about −0.01; the tune error before the correction was about 0.1 in x), and they do not account for the closed-orbit error of the model either: misaligned magnets steer the beam like dipole kicks, so they could have explained the difference between the model's corrector orbit and the measured orbit, but they bring the model only a little closer (at 5 ms the rms difference goes from 13.3 to 9.8 mm in x and from 25.8 to 17.2 mm in y; Closed orbit from the correctors). The rest looks like something else. Details: `ISSUES.md`; the survey study is available from the author.
+The misalignments come from the beamsheet survey (corrected for its data errors) and, for the combined-function magnets, the 2026 survey; the two are different survey networks, which differ by about 2.5 mm around the ring. The combined-function magnets have their surveyed roll (2026, as DPSI; 16-1 has none and stays 0); with it the model's vertical orbit is closer to the measured one (at 5 ms 17.0 -> 10.2 mm rms), though partly by chance: the orbit difference is dominated by its harmonic 7, so it does not measure the rolls well (`ISSUES.md`). BMAL3 sits in the L3 vertical dogleg and is misaligned on purpose (see DOGLEG, BEX, and MKS); a few devices whose survey points are not on the beam axis are left out. The survey errors are not a calibration: they are individual imperfections of each element, which in the machine the ramps and offsets account for, not a change of the relative strength of the elements. They do not account for the tune error that the K1 correction fixes (at 5 ms they shift Q1 by about −0.01; the tune error before the correction was about 0.1 in x), and they do not account for the closed-orbit error of the model either: misaligned magnets steer the beam like dipole kicks, so they could have explained the difference between the model's corrector orbit and the measured orbit, but they bring the model only a little closer (at 5 ms the rms difference goes from 13.3 to 9.8 mm in x and from 25.8 to 17.2 mm in y without the rolls, 10.2 mm with them; Closed orbit from the correctors). The rest looks like something else. Details: `ISSUES.md`; the survey study is available from the author.
 
 ### BPM turn alignment
 The BPMs record turn by turn, but not all on the same turn count: in the 2026-10-20 data the sector 24 BPMs (L24, S24) are one turn off from the others, likely because the turn count starts between S23 and L24. This is set as `turn_offset` -1 on those devices in the data files and found from the ping phases (`ping_analysis.py`). Drift is possible so please turn alignment when using new datasets.
@@ -338,7 +358,8 @@ The BPMs record turn by turn, but not all on the same turn count: in the 2026-10
 - Model optics vs the machine (closed orbit and tunes):
   1. LOCO optics correction.
   2. A final effective correction to the devices for what is still missing
-- DOGLEG, BEX and MKS extraction elements: estimated positions in the modified lattice (`lattice_mod.py`); surveyed positions, DOGLEG, BEX edges and the MKS calibration still to come
+- Old L1 ORBUMP (MEV400 modified lattice): the current pulse is digitized from scope photos (about 1 us, 1 % of the peak); the current after the scope window (~4 %, 22 us after the trigger) is set to 0; the calibration (about 45 mm on the flat top) is approximate.
+- DOGLEG, BEX and MKS extraction elements: estimated positions in the modified lattice (`lattice_mod.py`; the first two DOGLEG magnets surveyed, the axes of the last two assumed); surveyed positions, BEX edges and the MKS calibration still to come
 - PIP-II sample ramps for the BMA correctors and the RF: done (`helper_scripts/pip2_ramps.py`), from the 400 MeV ramps by Brho
 - Radial position loop (RPOS), once the radial offset curve is available
 
@@ -347,4 +368,5 @@ The BPMs record turn by turn, but not all on the same turn count: in the 2026-10
 - `quickstart.py`: the quick-start template (above).
 - `MODULE_REFERENCE.md`: the modules and their functions, one line each.
 - `examples.ipynb`: worked examples for every module, including plots.
+- `examples_lattice_modifications.ipynb`: the modified lattice's options (hysteresis, dogleg, ORBUMP).
 - `ISSUES.md`: open questions and decisions about the data.

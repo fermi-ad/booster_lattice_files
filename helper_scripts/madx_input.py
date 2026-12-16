@@ -4,7 +4,7 @@ COMMON_Booster_input.dat (layout of data_Booster/Common_Booster_Input.dat, plus 
 variables the lattices in madx_files/ use, RF01..RF22: VOLT=V<nn>, LAG=LAG<nn>, FREQ=FREQ_RF):
     KE_true=<beam kinetic energy [GeV] at t>;     ke_at(ke_source or settings, t)
     KE=<effective KE of the GMPS at t>;           ke_gmps_at(settings, t) (sets Brho, magnets)
-    I_BEX2=...; I_BEX3=...; I_BEX4=...; MKS_ON=...;   extraction kickers (KICKERS)
+    I_BEX2=...; I_BEX3=...; I_BEX4=...; MKS_ON=...; X_ORBUMP=...; I_ORBUMP=...;   kickers (KICKERS)
     FREQ_RF=<equivalent RF frequency [MHz] of ramp_flat at t>;   ke_to_frf(ke_at(settings, t), B:CIRC)
     V01=...; ... V22=...;                         cavity voltages [MV]
     LAG01=...; ... LAG22=...;                     cavity lags [2 pi]
@@ -26,8 +26,12 @@ sees (field_at), the exponential kernel over its history, instead of the current
 Extraction kickers (KICKERS, lattices of 2026-10-23; I_BEX3/I_BEX4 2026-11-02): I_BEX<n> =
 value_at(devs, "B:BEX<n>", t) [A] (B:BEX<n>S sf * B:BEX<n>T ramp in the 11_02_26 MISC files; the older ones
 have only B:BEX2T) and MKS_ON = value_at(devs, "MKSON", t) (a single setting, written as is; the lattices
-use THETA_MKS = -5.273e-6 * KV_MKS * MKS_ON * Brho_EXT / Brho). All from the *_MISC_*.json files; 0 if not
-in devs, listed in the header like the currents.
+use THETA_MKS = -5.273e-6 * KV_MKS * MKS_ON * Brho_EXT / Brho). X_ORBUMP = value_at(devs, "X_ORBUMP", t) [m]
+(2026-12-11): the old L1 ORBUMP bump height (+ out) at its middle magnet, a fixed setting in the MEV400 MISC
+file (0 = off), read only by the modified MEV400 lattice (lattice_mod). I_ORBUMP = value_at(devs, "B:ORBMP", t) [A]
+(2026-12-13): the ORBUMP supply current, B:ORBMPI (scale, peak 13172 A) x ORBMP_PULSE (the digitized pulse,
+studies/orbump) in the MEV400 MISC file; used only by a modified lattice made with orbump_current (lattice_mod). All from the *_MISC_*.json files; 0 if
+not in devs, listed in the header like the currents.
 
 RF modes (rf_mode, from which devices are in devs; rf="off" forces the first):
     "off"         no RF phase devices: V<nn> = LAG<nn> = 0 (transverse only). RF voltage
@@ -103,7 +107,8 @@ RF_MODES = ("off", "phase", "phase+volt", "sum")
 RFSUM_DEVICE = "RFSUM_SMOOTH"    # measured total RF gap voltage [MV] (rfsum_smoothed.json), split over the on cavities
 # extraction kickers {MAD-X name: device group} (user 2026-10-23). B:BEX2..4: table x scale [A] (BEX2..BEX4,
 # own currents since 2026-11-02); MKSON: single setting, the lattices' MKS_ON factor
-KICKERS = {"I_BEX2": "B:BEX2", "I_BEX3": "B:BEX3", "I_BEX4": "B:BEX4", "MKS_ON": "MKSON"}
+KICKERS = {"I_BEX2": "B:BEX2", "I_BEX3": "B:BEX3", "I_BEX4": "B:BEX4", "MKS_ON": "MKSON", "X_ORBUMP": "X_ORBUMP",
+           "I_ORBUMP": "B:ORBMP"}
 # field_at (studies/bma_kernel): eddy-current time constant of a dipole, fitted to a test-stand square pulse,
 # and the kernel length; a family of multipole order m has FIELD_A / m (all of it assumed to scale, user 2026-11-06)
 FIELD_A = 300.0                  # us
@@ -275,7 +280,7 @@ def synchronous_phase(vals: "InputValues") -> float:
 class InputValues:
     """Everything written to COMMON_Booster_input.dat for one time t (from common_values).
 
-    scalars: KE_true, KE, FREQ_RF, V01..V22, LAG01..LAG22, I_BEX2..4, MKS_ON; currents: I_<fam><L|S><n> (288, file
+    scalars: KE_true, KE, FREQ_RF, V01..V22, LAG01..LAG22, I_BEX2..4, MKS_ON, X_ORBUMP, I_ORBUMP; currents: I_<fam><L|S><n> (288, file
     order). vals["I_QL1"] / vals["V01"] looks in both. The other fields are for the file header.
     """
     t: float                       # us
@@ -412,7 +417,7 @@ def write_common(path: str | Path, vals: InputValues, note: str | None = None,
         "!Beam kinetic energy [GeV]", f"KE_true={_num(scalars['KE_true'])};",
         "!Effective kinetic energy of the GMPS [GeV]", f"KE={_num(scalars['KE'])};",
         "",
-        "!Extraction kickers: " + ", ".join(f"{v} = {d}" for v, d in KICKERS.items()),
+        "!Kickers (extraction; X_ORBUMP: the old L1 ORBUMP bump [m], I_ORBUMP its supply current [A]): " + ", ".join(f"{v} = {d}" for v, d in KICKERS.items()),
         *(f"{var}={_num(scalars[var])};" for var in KICKERS),
         "",
         "!RF frequency [MHz] of all cavities: equivalent RF frequency of ramp_flat (h = 84, B:CIRC)",

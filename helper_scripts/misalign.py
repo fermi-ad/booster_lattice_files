@@ -5,8 +5,8 @@ A device (CFM, BMA, RF cavity, kicker, collimator, ...) is a rigid body. Its mea
 lattice, in the device's own ideal frame about its centre (the midpoint of the two lattice markers that stand for
 its surveyed UP and DN points): dx [m] (+ outward, MAD-X x), dy [m] (+ down, MAD-X y; model -y = up), ds [m] (along
 the beam), dtheta [rad] (yaw, + turns s toward +x), dphi [rad] (pitch, + turns s toward +y = down), dpsi [rad] (roll,
-+ turns x toward y; from the roll column of compareHandZ.csv for the CFMs, all 0 so far; 0 for the others: two
-points cannot give it). CFM points are moved by PHYS_CENTER along x first (they undo the surveyors' physical ->
++ turns x toward y, i.e. the outer side down; from the roll column of compareHandZ.csv for the CFMs (2026 survey,
+roll_2026.csv; 16-1 has none: 0, flag "no_roll"); 0 for the others: two points cannot give it). CFM points are moved by PHYS_CENTER along x first (they undo the surveyors' physical ->
 magnetic correction, as when the idealized lattice was built; user 2026-11-13). No global fit by default: the
 lattice stays where the user's PIP-II-region fit placed it (a rigid motion of the whole ring does not change the
 beam when every device is misaligned).
@@ -16,7 +16,7 @@ edges, multipole, corrector kick, BPM; UP/CT/DN of the others) moves with it: it
 rigid motion seen from the child's entrance frame (MAD-X pivots at the entrance, geometry.py).
 
 Data: data_Booster/cleaned_beamsheet_Aug20_corrected.csv (everything but the CFMs) and data_Booster/compareHandZ.csv
-(CFMs: x, y, z of the 2026 survey; hx, hy, h are nonplanar and not used; roll [mrad] column for later). The two are
+(CFMs: x, y, z of the 2026 survey; hx, hy, h are nonplanar and not used; roll [mrad], 2026-12-10). The two are
 from different survey networks: their CFM radial positions differ by a harmonic-2 wave of ~+-2.5 mm (noted, not
 corrected; user).
 
@@ -140,15 +140,18 @@ def read_beamsheet(path: str | Path = BEAMSHEET) -> dict[str, dict]:
 
 def read_compare_hz(path: str | Path = COMPARE_HZ) -> tuple[dict[str, list[float]], dict[str, float]]:
     """({point name: [E, N, elevation] m} from the x, y, z columns, {CFM survey name ("1-1"): roll [mrad]}) of
-    compareHandZ.csv. The roll of a magnet is the mean of its rows' roll column (blank or missing = 0). Roll sign:
-    MAD-X DPSI of this lattice (+ turns x (outward) toward y (down)); to be checked against the survey's."""
+    compareHandZ.csv. The roll of a magnet is the mean of its rows' roll column; a magnet with every row blank is
+    left out (no roll data; survey_devices uses 0). Roll sign: MAD-X DPSI of this lattice (+ turns x (outward)
+    toward y (down): the outer side lower). Checked 2026-12-10: the survey's roll_2026.csv = minus the rise of the
+    outer side of the magnet's top fiducials (A-B, D-C) per metre, i.e. the same sign."""
     with open(path, encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))[1:]
     pts = {r["Point Name"]: [float(r["x"]), float(r["y"]), float(r["z"])] for r in rows}
     rolls: dict[str, list[float]] = {}
     for r in rows:
         v = (r.get("roll") or "").strip()
-        rolls.setdefault(r["Point Name"].rsplit("_", 1)[0], []).append(float(v) if v else 0.0)
+        if v:
+            rolls.setdefault(r["Point Name"].rsplit("_", 1)[0], []).append(float(v))
     return pts, {k: float(np.mean(v)) for k, v in rolls.items()}
 
 
@@ -208,6 +211,8 @@ def survey_devices(names: list[str], cfm_source: str = "compareHandZ") -> dict[s
             out[name] = {**base, "kind": "CFM", "up": f"{name}_FID_UP", "dn": f"{name}_FID_DN",
                          "children": [n for n in names if n.startswith(name + "_")],
                          "magnetic_center_offset_m": PHYS_CENTER[d["type"][0]], "roll_mrad": rolls.get(key, 0.0)}
+            if chz and key not in rolls:
+                out[name]["no_roll"] = True
         elif m := re.fullmatch(r"BMA(\d+)-([LS])(\d+)", key):
             name = f"BMA{m[2]}{m[3]}"
             if name in have:
@@ -293,6 +298,8 @@ def measure(lattice: str | Path, cfm_source: str = "compareHandZ", global_fit: b
         dlength = float(np.linalg.norm(dn_m - up_m) - np.linalg.norm(dn_i - up_i))
         if abs(dlength) > MAX_DLENGTH:
             flags.append("length")
+        if e.get("no_roll"):
+            flags.append("no_roll")
         relocated = max(abs(off["dx"]), abs(off["dy"]), abs(off["ds"])) > MAX_RELOCATED
         if relocated:
             flags.append("relocated")

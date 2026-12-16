@@ -38,6 +38,7 @@ FAMILIES = (
     (r"^(BMA[LS]\d+_SPOOL|[HV]_PAINT_.*SPOOL|ORB\d+_SPOOL|MARK_L|VACTEE)|_(FID|FLNG|CASE)$", None),
     (r"^BMA[LS]\d+_MAG$", "BMA corrector package"),
     (r"OBMP", "ORBUMP"),
+    (r"^BDL", "Dogleg"),
     (r"^H_PAINT", "H painting"),
     (r"^V_PAINT", "V painting"),
     (r"FOIL", "Foil"),
@@ -49,14 +50,14 @@ FAMILIES = (
     (r".", "Instrument"),
 )
 # Half height in the diagram, drawn around 0 (bends: 0 to +/-1).
-HEIGHT = {"BMA corrector package": 0.6, "Foil": 1.2, "Kicker": 0.8, "ORBUMP": 0.8, "H painting": 0.8, "V painting": 0.8,
+HEIGHT = {"BMA corrector package": 0.6, "Dogleg": 0.8, "Foil": 1.2, "Kicker": 0.8, "ORBUMP": 0.8, "H painting": 0.8, "V painting": 0.8,
           "Absorber": 0.7, "Collimator": 0.7, "Septum": 0.8, "RF cavity": 0.6, "Instrument": 0.35}
 # Family: (colour, legend entry), in legend order; families with the same colour share one entry, names joined.
 STYLE = {"F magnet": ("C0", "Dipole (F above, D below)"), "D magnet": ("C0", "Dipole (F above, D below)"),
          "BMA corrector package": ("C2", "Corrector (BMA)"), "H painting": ("C4", "H. Painting"),
          "V painting": ("C1", "V. Painting"), "ORBUMP": ("C1", "ORBUMP"),
          "Foil": ("C3", "Foil"), "Absorber": ("C3", "ABS (IDUMP 8514)"), "BPM": ("gold", "BPM"),
-         **{f: ("C7", "Other") for f in ("Kicker", "Collimator", "Septum", "RF cavity", "Instrument")}}
+         **{f: ("C7", "Other") for f in ("Kicker", "Dogleg", "Collimator", "Septum", "RF cavity", "Instrument")}}
 STARRED = ("Foil",)                                       # also get a star under the box
 BPM = re.compile(r"_BPM$|^OLDSTYLE_BPM")
 SURVEY_SCALE = 2.5                                        # survey map: metres on the map per unit of diagram height
