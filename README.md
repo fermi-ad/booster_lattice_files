@@ -69,6 +69,7 @@ Three coordinate systems appear in the code and the data. MAD-X's frame is upsid
 - `madx_files/`: the two lattices, the `madx` binary, and the input and output files of the last run (overwritten on every run).
 - `data_Booster/`: device data as JSON:
   - `11_03_26_BMA.json`: BMA ramp tables and offsets, B:BFLAT (read 2026-11-03). `11_03_26_BMA_PIP_II.json`: PIP-II sample ramps made from it.
+  - `PIP_II_PAINT_WAVEFORM.json`: the PIP-II painting offsets `X_PM`, `Y_PM` turn by turn (D. Johnson's waveform, made by `painting.waveform_devices`; see Painting (PIP-II)).
   - `11_03_26_MISC_MEV400.json`, `11_03_26_MISC_PIP_II.json`: GMPS ramp settings (`B:VIMIN`, `B:VIMAX`, `BDOT`, `TFLAT`, `KEMAX`, ...) and the extraction kickers. One goes with each lattice.
   - `rf_phase_curves.json`, `rf_phase_curves_PIP_II.json`: RF phase curves. `rf_freq_20260914.json`: RF frequency curve. `10_23_26_VRF_READBACK_clean.json`: RF voltage readbacks.
   - `10_20_26_BPM_TBT_noping.json`, `..._hping.json`, `..._vping.json`: BPM turn-by-turn data (no ping, horizontal and vertical pings).
@@ -157,6 +158,13 @@ cfg = rm.Config(lattice="madx_files/PIP_II_Booster_lattice.madx",
                 overrides={"Y_ORBUMP": -0.097, "Y_PM": -0.016, "X_PM": 0.0061})   # [m]
 res = rm.run_point(rm.prepare(cfg), 1900.0)
 print(res.q1, res.q2, res.angles)
+
+# the painting waveform: X_PM, Y_PM of each turn (1.87 us) from 1900 us; off: overrides X_PM = Y_PM = 0
+cfg = rm.Config(lattice="madx_files/PIP_II_Booster_lattice.madx",
+                devices=["data_Booster/11_03_26_BMA_PIP_II.json", "data_Booster/11_03_26_MISC_PIP_II.json",
+                         "data_Booster/PIP_II_PAINT_WAVEFORM.json"],
+                overrides={"Y_ORBUMP": -0.097})
+res = rm.run_point(rm.prepare(cfg), 1900.0 + 147 * 1.87)   # turn 147
 ```
 
 ### From the command line
@@ -321,6 +329,8 @@ If you do not know the extraction energy you can estimate it with a fit. To do s
 
 ### Painting (PIP-II)
 The ORBUMP and painting kicks are worked out from the linear, uncoupled (2x2) sector maps. With the PIP-II sample ramps the bump at the injection point comes out right to about 0.25 mm (6.19 / -113.24 mm for 6.10 / -113.00 asked), and up to about 0.9 mm of it leaks into the rest of the ring (0.8% of the bump). The leak comes from the magnets' nonlinear fields on the displaced orbit, not from x-y coupling. This is considered good enough.
+
+`data_Booster/PIP_II_PAINT_WAVEFORM.json` gives the painting offsets in time: D. Johnson's PIP-II waveform (`painting.waveform_devices`), X 6.1 → 0 mm (cos) and Y 16 → 5 mm (up) over 295 turns of 1.87 µs from 1900 µs, then a 10-turn fall to 0. A run at t is the closed orbit of that turn (quasi-static). Painting is off with the overrides `X_PM = Y_PM = 0` (or without the file), as the ORBUMP is with `Y_ORBUMP = 0`. The kicks come from the run's own optics, not a fixed tune: with the correctors off, the sample ramps move the tunes by about −0.018 over painting and the kicks by up to 4%; the correctors change VPML11U by 15% (`ISSUES.md`). Magnet currents: kick × Brho / `painting.CAL_TM_PER_A` (0.0044 T m at 32.5 A).
 
 ### BMA ramps (PIP-II)
 PIP-II has no programmed ramps of its own. Sample ramps are made from the 400 MeV ramps by beam rigidity (`helper_scripts/pip2_ramps.py`): each breakpoint moves to the PIP-II time with the same Brho and keeps its current; through PIP-II flat injection the BMA settings have the same strength as the 400 MeV ones at injection (2000 us), then they interpolate to the Brho-matched settings; B:BFLAT is stretched to the PIP-II flat length and scaled with Brho; the RF phase curves are mapped the same way, so the phase jump lands at PIP-II transition. Load `data_Booster/11_03_26_BMA_PIP_II.json` and `data_Booster/rf_phase_curves_PIP_II.json` with the PIP-II lattice (made from the 11_03_26 files). These are a stand-in, not a machine program.

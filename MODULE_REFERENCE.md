@@ -257,6 +257,7 @@ PIP-II injection: ORBUMP and painting magnet kick angles, and the injection .dat
 Import: `import painting`
 
 - `offsets_at(devs, t, overrides=None)`: {Y_ORBUMP, Y_PM, X_PM} [m] at time t [us]: overrides, else value_at(devs, name, t), else 0.
+- `waveform_devices(t0=1900.0, x_mm=6.1, y_mm=11.0, y0_mm=5.0, turns=295, t_rev=1.87, fall_turns=10)`: {X_PM, Y_PM}: ramp tables [m] of the painting offsets at TREATYPOINT, one point per turn, from D. Johnson's PIP-II waveform (anti-correlated painting); 0 before t0, a linear fall to 0 after painting. Saved as data_Booster/PIP_II_PAINT_WAVEFORM.json.
 - `transfer(sectormap, start, end, plane)`: 2x2 transfer matrix from element `start` to element `end` (exit to exit), going round the ring if end comes before start. plane "x" (R11..R22) or "y" (R33..R44).
 - `kick_angles(sectormap, y_orbump=0.0, y_pm=0.0, x_pm=0.0)`: {ANGLES name: kick [rad]} for offsets [m] at TREATYPOINT, from a sectormap table (<lattice>_sectormap.outx of the same optics). All 0 offsets give all 0 angles.
 - `write_injection(path, angles=None, note=None)`: Write the injection .dat file (ORB_KICK_ANG, VPML.._ANG, HPMS.._ANG [rad]; missing = 0).

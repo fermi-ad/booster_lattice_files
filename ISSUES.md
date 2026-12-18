@@ -202,12 +202,32 @@ eigenvector from it. `oc_common.modes(cum)` does this, and also uses rms amplitu
 - **ORBUMP rename (2026-11-04):** the lattice's ORBUMP magnets are now `OBMP1_8510`, `OBMP2_8511`, `OBMP3_8512`,
   `OBMP4_8513` (user, twice that day; optics unchanged). `painting.py` finds `OBMP<n>_<number>_KICK` by pattern, so a new
   number needs no change.
-- **Painting magnet calibration unknown (2026-11-04):** no T m/A for the H_PAINT / V_PAINT magnets, which are separate
-  magnets from the correctors (user). Kicks and Bdl for X_PM 6.1, Y_PM -16 mm: `studies/survey/painting_kicks.csv`.
 - **Painting leak (2026-11-04):** painting alone (X_PM 6.1, Y_PM -16 mm, 1900 us) leaves 0.22 / 0.30 mm x / y outside the
   bump; x starts at -0.19 mm upstream of S09. `kick_angles` is linear, the leak is not: y bump alone gives -0.29 mm in x,
   x bump alone 0.03. Fit at the start: -0.07 f - 0.12 f^2 mm for offset fraction f. All SQ, SX, SS and the main magnet K2
   off: 0.004 mm. Nothing but the sextupoles and skew quads is needed to explain it. Not corrected.
+- **Painting waveform (2026-12-10, in the code 2026-12-18):** `data_Booster/PIP_II_PAINT_WAVEFORM.json`
+  (`painting.waveform_devices`), from D. Johnson's waveform spreadsheet and his PIP-II injection talk (MAC review,
+  Oct 2024, slide 18; both available from the author). Anti-correlated, turn n = 0..294 (N = 295, 1.87 us/turn):
+  X = 6.1 cos(pi/2 n/N) mm, Y = 5 + 11 (1 - sin(pi/2 n/N)) mm (up, so Y_PM = -Y); turn 295 holds turn 294, then a
+  linear fall to 0 by turn 305 (the sheet's current columns). Starts at 1900 us (the PIP-II injection time used
+  here); shift it with the tables' `dtoff` or `waveform_devices(t0=...)`.
+  - Each turn is a closed orbit (quasi-static: the bump changes by < 0.6 % per turn); no tracking.
+  - Optics held at 1900 us (Y_ORBUMP -97 mm, correctors and B:BFLAT off, RF off; painting orbit = orbit minus the
+    ORBUMP-only orbit): foil 6.066 / 16.123 mm for 6.1 / 16 asked at turn 0 (the linear solve, as in Painting
+    leak), < 0.01 mm off by turn 294; leak outside the bump at most 0.155 / 0.244 mm x / y at turn 0; tunes move
+    < 0.003 (Q1 6.6676 -> 6.6702, Q2 6.7905 -> 6.7892).
+  - Each turn at its own time (the file as loaded, same settings): the sample ramps move the tunes over painting,
+    and the kicks follow, since `kick_angles` uses the run's own maps. Turn 147 (2174.9 us): Q 6.6500 / 6.7716 vs
+    6.6686 / 6.7900 held, VPML11U +4.1 %, HPMS10 -1.2 %; turn 294: Q 6.6545 / 6.7741, VPML11U +3.7 %. Foil offsets
+    within 0.03 mm of the held runs. The sample ramps are a stand-in, so this drift is theirs, not a PIP-II prediction.
+  - With the correctors and B:BFLAT on (the README example), turn 147: Q 6.6526 / 6.7952, VPML11U 0.051 mrad vs
+    0.061 off (-15 %), HPMS10 0.239 vs 0.237. The painting kicks are only as good as the model's optics there.
+  - Full-bump kicks (turn 0, 1900 us) vs slide 18 [mrad]: VPML10 0.802 / 0.781, VPML11U 0.113 / 0.191, VPML11D
+    0.226 / 0.226, VPML12 0.791 / 0.778, HPMS09 0.264 / 0.268, HPMS10 0.339 / 0.389, HPMS11 0.334 / 0.385, HPMS12
+    0.271 / 0.275 (model V kicks are negative in MAD-X y, i.e. up). The outer magnets agree to 3 %; VPML11U is 41 %
+    and HPMS10/11 13 % below. Expected (user, 2026-12-11): the magnets were sized for a lattice with a different
+    vertical tune, with an overhead on top, so slide 18 gives design ratings, not the kicks of these optics.
 - **Archived corrector kicks (2026-11-04):** in `lattice_archive/pip2_lattice/booster_PIP2.ele`
   `DHZ->CALIB = 0.000366 / 0.024 / Brho` is per metre, but `HKICK := CALIB * I` is a total kick, never times L = 0.024 m.
   So that file's kick per amp is 41.7 x the true 0.000366 / Brho, and its `i_hs` painting values (0.07 "A") are 41.7 x
@@ -333,6 +353,10 @@ that is an improvement of < 2 mm in x, < 5 mm in y (`orbit_compare.py`), so it d
 - The 10_23_26 read is identical to the 10_07_26 one: pacsys may return a stored waveform. Check new reads.
 
 ## Resolved (newest first)
+- **Painting magnet calibration (2026-12-18; open since 2026-11-04):** the H_PAINT / V_PAINT magnets, which are separate
+  magnets from the correctors (user), had no T m/A. D. Johnson's waveform sheet gives 0.0044 T m at 32.5 A for the
+  (universal, H and V) painting magnet: `painting.CAL_TM_PER_A`. A design value, not a measurement of the installed
+  magnets. Earlier kicks and Bdl for X_PM 6.1, Y_PM -16 mm: `studies/survey/painting_kicks.csv`.
 - **Constant main magnet K1 (2026-11-06, user; finding from the 2026-10-20 pings):** `dK1F` = -8.06e-3, `dK1D` = -6.97e-3, `qsf`/`qsd` x (1 + dK1) in
   all four lattices. The model's coupling was right and its tune split Delta had the wrong sign; this constant brings the tunes and the mode
   mixing onto the measurement at 6.5-18 ms (Qx, Qy +0.009, +0.006; r_A, r_B 0.594, 0.945 vs 0.564, 0.871). gamma_t 5.559 -> 5.506. The only optics

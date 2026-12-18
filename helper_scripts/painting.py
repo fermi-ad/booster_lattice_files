@@ -20,6 +20,24 @@ run is two-pass (run_madx): pass 1 with all angles 0, then the angles from pass 
 The maps are the uncoupled 2x2 blocks (R11..R22, R33..R44) of the per-element sector maps,
 so x-y coupling (e.g. skew quads) is ignored.
 
+Optics and tunes: kick_angles takes no tune or optics input of its own. It uses the maps of pass 1
+of the same run (painting and ORBUMP off), so the kicks are the ones that close the bumps in that
+run's linear optics. They are not fixed numbers of the magnets: the same offsets need different
+kicks at another working point, and if the model's tunes are off the machine's, so are the kicks.
+The offsets at TREATYPOINT do not depend on the tunes. Pass 2 does not recompute the maps with the
+bumps on: at fixed optics (1900 us) the bumps move the tunes by < 0.003. Over the painting waveform
+(1900-2470 us) the PIP-II sample ramps themselves move Q1 / Q2 by about -0.018 / -0.019, and the
+kicks follow (VPML11U +4 %, HPMS10 -1 % at turn 147); the foil offsets stay within 0.03 mm of a
+run held at 1900 us (ISSUES.md, PIP-II ramps).
+
+Painting waveform (time-dependent X_PM, Y_PM): waveform_devices() gives X_PM, Y_PM as ramp tables
+of D. Johnson's PIP-II painting waveform; save them as a device file and load it with the
+lattice's other device files (data_Booster/PIP_II_PAINT_WAVEFORM.json). A run at t then has the
+painting bump of that turn: each turn is taken as a closed orbit (quasi-static). On / off as for
+the MEV400 ORBUMP: an offset of 0 is off, so overrides {"X_PM": 0, "Y_PM": 0} (they replace the
+tables) or leaving the file out turn painting off; {"Y_ORBUMP": 0} turns the ORBUMP off.
+Painting magnet currents: I [A] = kick [rad] * Brho [T m] / CAL_TM_PER_A.
+
 Example:
     from tfs_reader import TfsTable
     import painting
@@ -38,6 +56,7 @@ from tfs_reader import TfsTable
 
 INJECTION_FILE = "PIP_II_Booster_injection.dat"
 OFFSETS = ("Y_ORBUMP", "Y_PM", "X_PM")     # offset device names [m]
+CAL_TM_PER_A = 0.0044 / 32.5               # painting magnet (H and V) [T m / A]: D. Johnson's waveform sheet
 ANGLES = ("ORB_KICK_ANG", "VPML10_ANG", "VPML11U_ANG", "VPML11D_ANG", "VPML12_ANG",
           "HPMS09_ANG", "HPMS10_ANG", "HPMS11_ANG", "HPMS12_ANG")   # file order
 
@@ -64,6 +83,30 @@ def offsets_at(devs: Devices, t: float, overrides: dict[str, float] | None = Non
         else:
             out[name] = 0.0
     return out
+
+
+def waveform_devices(t0: float = 1900.0, x_mm: float = 6.1, y_mm: float = 11.0, y0_mm: float = 5.0,
+                     turns: int = 295, t_rev: float = 1.87, fall_turns: int = 10) -> Devices:
+    """{X_PM, Y_PM}: ramp tables [m] of the painting offsets at TREATYPOINT, one point per turn,
+    from D. Johnson's PIP-II waveform (anti-correlated painting), turn n = 0 .. turns-1 at t0 + n t_rev [us]:
+        X(n) = x_mm cos(pi/2 n/turns)                    (outward, from the outside in)
+        Y(n) = y0_mm + y_mm (1 - sin(pi/2 n/turns))      (upward, 16 -> 5 mm)
+    Turn `turns` holds the last value, then both fall linearly to 0 over fall_turns turns. 0 before t0.
+    Signs as in this repo: X_PM = +X, Y_PM = -Y (MAD-X y is down).
+
+    Example (the file in data_Booster):
+        import device_data as dd, painting
+        dd.save(painting.waveform_devices(), "data_Booster/PIP_II_PAINT_WAVEFORM.json",
+                {"notes": "D. Johnson's PIP-II painting waveform (painting.waveform_devices defaults)."})
+    """
+    n = np.arange(turns + fall_turns + 1, dtype=float)
+    ph = np.pi / 2 * np.minimum(n, turns - 1) / turns
+    fall = np.clip(1 - (n - turns) / fall_turns, 0, 1)
+    x = x_mm * np.cos(ph) * fall
+    y = (y0_mm + y_mm * (1 - np.sin(ph))) * fall
+    t = [t0 - 0.01] + list(t0 + n * t_rev)                # 0 until just before t0
+    dev = lambda v: {"kind": "PM", "role": "table", "t": t, "values": [0.0] + list(v * 1e-3 + 0.0), "unit": "m"}
+    return {"X_PM": {**dev(x), "group": "X_PM"}, "Y_PM": {**dev(-y), "group": "Y_PM"}}
 
 
 def transfer(sectormap: TfsTable, start: str, end: str, plane: str) -> np.ndarray:
